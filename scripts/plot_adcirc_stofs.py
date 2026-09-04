@@ -1,5 +1,7 @@
 import datetime
+
 from fort61analysis import Fort61Analysis
+from fort63 import Fort63
 
 gauge_station_nums = [8,6,7]
 labels = {
@@ -7,17 +9,56 @@ labels = {
     6:'Oscarsborg',
     7:'Oslo'
 }
+station_coords = {
+    8:(59.033739, 10.954232),
+    6:(59.677365, 10.606997),
+    7:(59.899075, 10.710473)
+}
+nodes = {
+    8: 5984726, # 0.546 km
+    6: 5841654, # 21.1 km
+    7: 5841654  # 45.9 km
+}
+
+def extract_stofs_data(starttime, station_coords, days=1):
+    # extract stofs data at each gauge location
+
+    stofstimes = {}
+    stofselevs = {}
+
+    date_str = starttime.strftime('%Y%m%d%H')
+
+    # First, calculate the closest STOFS mesh nodes
+    #with Fort63(f'/Users/ms/workspace/work/oslofjord/mesh/hans_f63/stofs_{date_str}.63.nc') as stofs_f63:
+    #    for station in station_coords.keys():
+    #        # find lat, lon from fort.14
+    #        nodes[station] = stofs_f63.find_closest_node(station_coords[station], node_range=(5800000, 6200000))
+    #        print(f'Closest node to {labels[station]}: {nodes[station]} ^^dist')
+        
+    # Then, extract the timeseries for each relevant fort.63 file
+    for station in station_coords.keys():
+        stofstimes[station] = []
+        stofselevs[station] = []
+        for i in range(days*4):
+            date = starttime + datetime.timedelta(hours=i*6)
+            date_str = date.strftime('%Y%m%d%H')
+
+            with Fort63(f'/Users/ms/workspace/work/oslofjord/mesh/hans_f63/stofs_{date_str}.63.nc') as stofs_f63:
+                times, elevs = stofs_f63.get_timeseries_elev_at_node(nodes[station])
+                stofstimes[station] += times
+                stofselevs[station] += elevs
+
+    return stofstimes, stofselevs
 
 def main():
-
     # hans only 
     starttime = datetime.datetime(2023, 8, 7, 0, 0, 0, tzinfo=datetime.timezone.utc) # maybe no tz shift on this one
-    f = F61Analysis(starttime, 'hans', 'stofs', gauge_station_nums, labels)
+    f = Fort61Analysis(starttime, 'hans', 'stofs', gauge_station_nums, labels)
 
     f.calculate_rmse()
-    f.plot_gauges()
-    f.plot_stofs()
-    f.savefig()
+
+    stofstimes, stofselevs = extract_stofs_data(starttime, station_coords, days=3)
+    f.plot_stofs(stofstimes, stofselevs)
     #f.plot_rmse()
 
     return

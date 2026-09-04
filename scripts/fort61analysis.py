@@ -190,7 +190,6 @@ class Fort61Analysis:
 
     def plot_gauges(self, showgauge=True):
         # Creates plot for each gauge, showing predicted tides, simulated water levels, and optionally, observed data
-        # TODO make into subplots
 
         fig, axs = plt.subplots(1, 3, figsize=(20,5))
         for i, gauge in enumerate(self.gauge_station_nums):
@@ -214,25 +213,30 @@ class Fort61Analysis:
         fig.tight_layout(rect=[0, 0.03, 1, 0.95])
         plt.savefig(self.plotfile, dpi=300)
 
-    def plot_stofs(self):
+    def plot_stofs(self, stofstimes, stofselevs):
         # Creates plot for each gauge, showing simulated water levels from STOFS and ADCIRC (with STOFS forcing), along with observed data
         # eventually add MET operational model too?
-        # TODO make into subplots as well
 
-        plt.figure()
-        ax = plt.gca()
-        for gauge in self.gauge_station_nums:
+        self.stofstimes = stofstimes
+        self.stofselevs = stofselevs
 
-            plt.plot(self.adctimes, self.adcelevs[gauge], label='ADCIRC with STOFS forcing')
-            if showgauge:
-                plt.plot(self.obstimes[gauge], self.obselevs[gauge], label='Gauge data')
+        fig, axs = plt.subplots(1, 3, figsize=(20,5))
+        for i, gauge in enumerate(self.gauge_station_nums):
 
-            plt.xlabel('date')
-            plt.ylabel('elevation (m)')
-            plt.legend()
-            plt.grid(True)
-            for label in ax.xaxis.get_ticklabels()[::2]:
+            axs[i].plot(self.adctimes, self.adcelevs[gauge], label='ADCIRC with STOFS forcing')
+            axs[i].plot(self.obstimes[gauge], self.obselevs[gauge], label='Gauge data')
+            axs[i].plot(self.stofstimes[gauge], self.stofselevs[gauge], label='STOFS model')
+
+            axs[i].grid(True)
+            axs[i].set_title(self.labels[gauge], fontsize=20)
+            axs[i].set_xlabel('Date', fontsize=20)
+
+            axs[i].tick_params(labelsize=18)
+            axs[i].xaxis.set_major_formatter(mdates.DateFormatter('%d %b'))
+            for label in axs[i].xaxis.get_ticklabels()[::2]:
                 label.set_visible(False)
 
-        plt.savefig(self.stofsplotfile, dpi=300)
-
+        axs[0].set_ylabel('Surface elevation $\\zeta$ (m)', fontsize=20)
+        axs[2].legend(fontsize=18)
+        fig.tight_layout(rect=[0, 0.03, 1, 0.95])
+        plt.savefig(self.plotfile, dpi=300)

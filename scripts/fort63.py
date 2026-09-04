@@ -28,6 +28,7 @@ class Fort63:
         # calculate distances and select the shortest one
         min_distance = 1000
         best_node = 0
+        coord = None
 
         if node_range:
             node_range = range(node_range[0], node_range[1])
@@ -48,7 +49,11 @@ class Fort63:
             if dist < min_distance:
                 min_distance = dist
                 best_node = node
+                coord = (lat,lon)
+                #print(dist, best_node)
 
+        print(f'Distance = {min_distance}')
+        #print(f'Coordinates: {coord}')
         return best_node
 
 
@@ -63,6 +68,17 @@ class Fort63:
 
         return timeseries
 
+    def get_timeseries_elev_at_node(self, node):
+        # returns elevations at a single nodestring for the whole timespan
+
+        timelist = []
+        elevlist = []
+
+        for time_index, time in self.times.items():
+            timelist.append(time)
+            elevlist.append(self.data.variables['zeta'][time_index][int(node)])
+
+        return timelist, elevlist
 
     def cleanup(self):
         self.data.close()
