@@ -1,31 +1,21 @@
-import argparse
 import datetime
 import os
 
 import matplotlib.pyplot as plt
+import matplotlib.dates as mdates
 import numpy as np
 
-#from scipy.interpolate import PchipInterpolator, interp1d
 from sklearn.metrics import r2_score
 from zoneinfo import ZoneInfo
 
 from read_xml import XML
 from read_f61 import fort61
 
-gauge_station_nums = [29,30,31]
-labels = {
-    29:'Oscarsborg',
-    30:'Oslo',
-    31:'Viker'
-}
-starttimes = {
-    'sept2022' : datetime.datetime(2022, 9, 5, 0, 0, 0, tzinfo=datetime.timezone.utc) # maybe no tz shift on this one
-    'hans'     : datetime.datetime(2023, 8, 7, 0, 0, 0, tzinfo=datetime.timezone.utc) # maybe no tz shift on this one
-    'jan2025'  : datetime.datetime(2025, 1, 1, 0, 0, 0, tzinfo=datetime.timezone.utc)
-    'jul2025'  : datetime.datetime(2025, 7, 1, 0, 0, 0, tzinfo=datetime.timezone.utc)
-}
+# use TeX for figures
+#plt.rcParams.update({'text.usetex': True})
 
-class F61Analysis:
+class Fort61Analysis:
+    '''Helper class for plotting and error analysis of fort.61'''
 
     ## INITIALIZATION ----------------------------------------
 
@@ -36,12 +26,13 @@ class F61Analysis:
         self.period = period
         self.tides = tides
         
-        self.infile = os.path.dirname(os.path.realpath(__file__)) + f'/../61/{period}_{tides}.py'
+        self.infile = os.path.dirname(os.path.realpath(__file__)) + f'/../61/{period}_{tides}.61'
         self.xmlfile = os.path.dirname(os.path.realpath(__file__)) + f'/../gauge_data/{period}.xml'
         self.outdir = os.path.dirname(os.path.realpath(__file__)) + f'/../out/'
 
         self.plotfile = self.outdir + f'plots/{period}_{tides}.png'
         self.errplotfile = self.outdir + f'plots/{period}_{tides}_error.png'
+        self.stofsplotfile = self.outdir + f'plots/{period}_{tides}_STOFS.png'
         self.rmsefile = self.outdir + f'rmse/{period}_{tides}.txt'
 
         if not os.path.exists(os.path.dirname(os.path.realpath(__file__)) + f'/../out/rmse'):
@@ -128,7 +119,7 @@ class F61Analysis:
         self.prermse = {}
         self.precorr = {}
         self.tidermse = {}
-        self.tidermse = {}
+        self.tidecorr = {}
         for gauge in self.gauge_station_nums:
             tideresiduals = self.preelevs[gauge] - self.adcelevs_interpolated[gauge]
             self.tidermse[gauge] = np.sqrt(np.mean(tideresiduals**2))
@@ -142,8 +133,8 @@ class F61Analysis:
             self.prermse[gauge] = np.sqrt(np.mean(preresiduals**2))
             self.precorr[gauge] = np.corrcoef(self.obselevs[gauge], self.preelevs[gauge])[0,1]
 
-            with open(rmsefile, 'w') as o:
-                o.write(f'{labels[gauge]} Gauge\n')
+            with open(self.rmsefile, 'w') as o:
+                o.write(f'{self.labels[gauge]} Gauge\n')
                 o.write(f'  ADCIRC results:\n')
                 o.write(f'    RMSE: {self.adcrmse[gauge]:.4f} m\n')
                 o.write(f'    Corr: {self.adccorr[gauge]:.4f}\n')
@@ -193,60 +184,55 @@ class F61Analysis:
             x = np.linspace(1,2)
             plt.plot(x, a[0]*x, label='best fit', color='#dd0d00')
 
-            plt.savefig(errplotfile, dpi=300)
+            plt.savefig(self.errplotfile, dpi=300)
             
 
 
-    def plot_gauges(self):
-        # Creates plot for each gauge, showing observed, predicted, and calculated water levels
-        for gauge in self.gauge_station_nums:
-            plt.figure()
-            ax = plt.gca()
+    def plot_gauges(self, showgauge=True):
+        # Creates plot for each gauge, showing predicted tides, simulated water levels, and optionally, observed data
+        # TODO make into subplots
 
-            plt.plot(self.adctimes, self.adcelevs[gauge], label='adcirc')
-            plt.plot(self.obstimes[gauge], self.obselevs[gauge], label='observed')
-            plt.plot(self.pretimes[gauge], self.preelevs[gauge], label='predicted')
+        fig, axs = plt.subplots(1, 3, figsize=(20,5))
+        for i, gauge in enumerate(self.gauge_station_nums):
+
+            axs[i].plot(self.adctimes, self.adcelevs[gauge], label='ADCIRC')
+            axs[i].plot(self.pretimes[gauge], self.preelevs[gauge], label='Tide Preds')
+            if showgauge:
+                axs[i].plot(self.obstimes[gauge], self.obselevs[gauge], label='Gauge data')
+
+            axs[i].grid(True)
+            axs[i].set_title(self.labels[gauge], fontsize=20)
+            axs[i].set_xlabel('Date', fontsize=20)
+
+            axs[i].tick_params(labelsize=18)
+            axs[i].xaxis.set_major_formatter(mdates.DateFormatter('%d %b'))
+            for label in axs[i].xaxis.get_ticklabels()[::2]:
+                label.set_visible(False)
+
+        axs[0].set_ylabel('Surface elevation $\\zeta$ (m)', fontsize=20)
+        axs[2].legend(fontsize=18)
+        fig.tight_layout(rect=[0, 0.03, 1, 0.95])
+        plt.savefig(self.plotfile, dpi=300)
+
+    def plot_stofs(self):
+        # Creates plot for each gauge, showing simulated water levels from STOFS and ADCIRC (with STOFS forcing), along with observed data
+        # eventually add MET operational model too?
+        # TODO make into subplots as well
+
+        plt.figure()
+        ax = plt.gca()
+        for gauge in self.gauge_station_nums:
+
+            plt.plot(self.adctimes, self.adcelevs[gauge], label='ADCIRC with STOFS forcing')
+            if showgauge:
+                plt.plot(self.obstimes[gauge], self.obselevs[gauge], label='Gauge data')
 
             plt.xlabel('date')
             plt.ylabel('elevation (m)')
             plt.legend()
             plt.grid(True)
-            plt.title(f'Surface elevation near {self.labels[gauge]} gauge')
             for label in ax.xaxis.get_ticklabels()[::2]:
                 label.set_visible(False)
 
-            out = self.outfile.split('.')
-            out[0] += self.labels[gauge]
-            out_new = 'plots/' + '.'.join(out)
-            if not os.path.exists('plots'):
-                os.makedirs('plots')
-            plt.savefig(out_new, dpi=300)
+        plt.savefig(self.stofsplotfile, dpi=300)
 
-
-
-def main(period, tides):
-
-    starttime = starttimes[period]
-    f = F61Analysis(starttime, period, tides, gauge_station_nums, labels)
-
-    f.calculate_rmse()
-    f.plot_gauges()
-
-    if tides == 'stofs':
-        f.plot_rmse()
-
-    return
-
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description='Plot desired data from fort.61 file')
-    parser.add_argument('-t', '--tides', dest='tides', type=str, default='major8')
-    parser.add_argument('-p', '--period', dest='period', type=str, default=None)
-
-    args = parser.parse_args()
-
-    if args.period not in starttimes.keys():
-        raise Exception('Period must be sept2022, hans, jan2025, or jul2025.')
-    if args.tides not in ['major8', 'fjordos', 'all', 'stofs']:
-        raise Exception('Period must be major8, fjordos, all, or stofs.')
-
-    main(args.period, args.tides)

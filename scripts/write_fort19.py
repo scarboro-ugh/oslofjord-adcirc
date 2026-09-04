@@ -16,12 +16,8 @@ with open(f19_filename, 'w') as f:
 
 # get list of datetimes for fort.63s
 dates = []
-#start_date = datetime(2023, 8, 7, 0)
-#end_date = datetime(2023, 8, 10, 18)
-#start_date = datetime(2022, 9, 5, 0)
-#end_date = datetime(2022, 9, 15, 00)
-start_date = datetime(2025, 1, 1, 0)
-end_date = datetime(2025, 1, 16, 00)
+start_date = datetime(2023, 8, 7, 0)
+end_date = datetime(2023, 8, 10, 18)
 
 date_temp = start_date
 while date_temp <= end_date:
@@ -37,9 +33,7 @@ open_boundary_indices_flat = open_boundary_indices[0] + open_boundary_indices[1]
 
 # get stofs nodestring
 date_str = dates[0].strftime('%Y%m%d%H')
-#with Fort63(f'/Users/ms/workspace/work/oslofjord/mesh/hans_f63/stofs_{date_str}.63.nc') as stofs_f63:
-#with Fort63(f'/Users/ms/workspace/work/oslofjord/mesh/sept22_f63/stofs_{date_str}.63.nc') as stofs_f63:
-with Fort63(f'/Users/ms/workspace/work/oslofjord/mesh/jan25_f63/stofs_{date_str}.63.nc') as stofs_f63:
+with Fort63(f'/Users/ms/workspace/work/oslofjord/mesh/hans_f63/stofs_{date_str}.63.nc') as stofs_f63:
     # on the first pass, calculate the closest STOFS mesh nodes
     if not os.path.exists(stofs_nearest_nodes_file):
         with open(stofs_nearest_nodes_file, 'w') as f:
