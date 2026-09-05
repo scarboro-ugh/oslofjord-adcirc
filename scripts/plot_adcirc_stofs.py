@@ -60,10 +60,11 @@ def main():
     starttime = datetime.datetime(2023, 8, 7, 0, 0, 0, tzinfo=datetime.timezone.utc) # maybe no tz shift on this one
     f = Fort61Analysis(starttime, 'hans', 'stofs', gauge_station_nums, labels)
 
-    f.calculate_rmse()
-
+    # gather extra data from the STOFS-2D-Global Model at the gauges
     stofstimes, stofselevs = extract_stofs_data(starttime, station_coords, days=3)
     f.plot_stofs(stofstimes, stofselevs)
+
+    f.calculate_rmse()
     #f.plot_rmse()
 
     return
