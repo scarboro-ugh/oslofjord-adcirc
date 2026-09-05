@@ -1,12 +1,12 @@
 import datetime
 import os
+import pytide
 
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 import numpy as np
 
 from sklearn.metrics import r2_score
-from zoneinfo import ZoneInfo
 
 from read_xml import XML
 from read_f61 import fort61
@@ -270,3 +270,14 @@ class Fort61Analysis:
         axs[2].legend(fontsize=18)
         fig.tight_layout(rect=[0, 0.03, 1, 0.95])
         plt.savefig(self.plotfile, dpi=300)
+
+    def harmonic_analysis(self):
+
+        major_constituents = ['M2', 'S2', 'N2', 'K2', 'K1', 'O1', 'P1', 'Q1']
+        
+        for gauge in self.gauge_station_nums:
+            print("\nPerforming harmonic analysis with pytide...")
+            wt_major8 = pytide.WaveTable(major_constituents)
+            f, vu = wt_major8.compute_nodal_modulations(self.adctimes)
+            w = wt_major8.harmonic_analysis(self.adcelevs[gauge], f, vu)
+            print(w)
