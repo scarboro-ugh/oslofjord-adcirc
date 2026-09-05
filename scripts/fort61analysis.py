@@ -30,7 +30,7 @@ class Fort61Analysis:
         self.xmlfile = os.path.dirname(os.path.realpath(__file__)) + f'/../gauge_data/{period}.xml'
         self.outdir = os.path.dirname(os.path.realpath(__file__)) + f'/../out/'
 
-        self.plotfile = self.outdir + f'plots/{period}_{tides}.png'
+        self.plotfile = self.outdir + f'plots/{period}_{tides}_nogauge.png'
         self.errplotfile = self.outdir + f'plots/{period}_{tides}_error.png'
         self.stofsplotfile = self.outdir + f'plots/{period}_{tides}_STOFS.png'
         self.rmsefile = self.outdir + f'rmse/{period}_{tides}.txt'
@@ -218,9 +218,9 @@ class Fort61Analysis:
         for i, gauge in enumerate(self.gauge_station_nums):
 
             axs[i].plot(self.adctimes, self.adcelevs[gauge], label='ADCIRC')
-            axs[i].plot(self.pretimes[gauge], self.preelevs[gauge], label='Tide Preds')
+            axs[i].plot(self.pretimes[gauge], self.preelevs[gauge], label='NMA Tide Preds')
             if showgauge:
-                axs[i].plot(self.obstimes[gauge], self.obselevs[gauge], label='Gauge data')
+                axs[i].plot(self.obstimes[gauge], self.obselevs[gauge], 'k', linestyle='--', label='Observed TWL')
 
             axs[i].grid(True)
             axs[i].set_title(self.labels[gauge], fontsize=20)
