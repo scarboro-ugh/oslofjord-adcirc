@@ -48,7 +48,12 @@ def extract_stofs_data(starttime, station_coords, days=1):
                 stofstimes[station] += times
                 stofselevs[station] += elevs
 
-    return stofstimes, stofselevs
+    stofstimes_tz = {}
+    for station in station_coords.keys():
+        stofstimes_tz[station] = []
+        for time in stofstimes[station]:
+            stofstimes_tz[station].append(time + datetime.timedelta(hours=3))
+    return stofstimes_tz, stofselevs
 
 def main():
     # hans only 
