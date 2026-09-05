@@ -85,19 +85,16 @@ class Fort61Analysis:
     def interpolate_to_obstimes(self, times, elevs):
         # interpolate simulated elevs (from ADCIRC or STOFS) to the same timestamps as in obstimes
         interpolated = {}
+
+        # convert datetimes to timestamps for interpolation
+        newtimes = np.array([x.timestamp() for x in times])
+
         for gauge in self.gauge_station_nums:
 
             # convert datetimes to timestamps for interpolation
-            newtimes = []
-            obstimes = []
-            for time in times:
-                newtimes.append(time.timestamp())
-            for obstime in self.obstimes[gauge]:
-                obstimes.append(obstime.timestamp())
+            obstimes = np.array([x.timestamp() for x in self.obstimes[gauge]])
 
-            # create np arrays for the data
-            newtimes = np.array(newtimes)
-            obstimes = np.array(obstimes)
+            # convert elevs to np array
             newelevs = np.array(elevs[gauge])
 
             # perform interpolation
@@ -107,8 +104,8 @@ class Fort61Analysis:
 
 
     def convert_to_np(self):
+        self.adctimes = np.array(self.adctimes)
         for gauge in self.gauge_station_nums:
-            self.adctimes = np.array(self.adctimes)
             self.obstimes[gauge] = np.array(self.obstimes[gauge])
             self.obselevs[gauge] = np.array(self.obselevs[gauge])
             self.pretimes[gauge] = np.array(self.pretimes[gauge])
@@ -243,16 +240,22 @@ class Fort61Analysis:
         # Creates plot for each gauge, showing simulated water levels from STOFS and ADCIRC (with STOFS forcing), along with observed data
         # eventually add MET operational model too?
 
-        self.stofstimes = stofstimes
+        self.stofstimes = np.array(stofstimes)
         self.stofselevs = stofselevs
-        self.stofselevs_interpolated = self.interpolate_to_obstimes(stofstimes[6], stofselevs)
+
+        newstofstimes = []
+        for time in self.stofstimes:
+            newstofstimes.append(time - datetime.timedelta(hours=5))
+
+        self.stofselevs_interpolated = self.interpolate_to_obstimes(newstofstimes, stofselevs)
+        #self.stofselevs_interpolated = self.interpolate_to_obstimes(stofstimes, stofselevs)
 
         fig, axs = plt.subplots(1, 3, figsize=(20,5))
         for i, gauge in enumerate(self.gauge_station_nums):
 
-            axs[i].plot(self.adctimes, self.adcelevs[gauge], label='ADCIRC with STOFS forcing')
-            axs[i].plot(self.obstimes[gauge], self.obselevs[gauge], label='Gauge data')
-            axs[i].plot(self.stofstimes[gauge], self.stofselevs[gauge], label='STOFS model')
+            axs[i].plot(self.adctimes, self.adcelevs[gauge], label='Oslofjord (STOFS forcing)')
+            axs[i].plot(self.stofstimes, self.stofselevs[gauge], label='STOFS model')
+            axs[i].plot(self.obstimes[gauge], self.obselevs[gauge], 'k', linestyle='--', label='Observed TWL')
 
             axs[i].grid(True)
             axs[i].set_title(self.labels[gauge], fontsize=20)

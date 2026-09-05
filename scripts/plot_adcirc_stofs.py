@@ -39,7 +39,7 @@ def extract_stofs_data(starttime, station_coords, days=1):
     for station in station_coords.keys():
         stofstimes[station] = []
         stofselevs[station] = []
-        for i in range(days*4):
+        for i in range(days*4+1):
             date = starttime + datetime.timedelta(hours=i*6)
             date_str = date.strftime('%Y%m%d%H')
 
@@ -48,16 +48,15 @@ def extract_stofs_data(starttime, station_coords, days=1):
                 stofstimes[station] += times
                 stofselevs[station] += elevs
 
-    stofstimes_tz = {}
-    for station in station_coords.keys():
-        stofstimes_tz[station] = []
-        for time in stofstimes[station]:
-            stofstimes_tz[station].append(time + datetime.timedelta(hours=3))
+    stofstimes_tz = []
+    for time in stofstimes[6]:
+        stofstimes_tz.append(time + datetime.timedelta(hours=3))
+
     return stofstimes_tz, stofselevs
 
 def main():
     # hans only 
-    starttime = datetime.datetime(2023, 8, 7, 0, 0, 0, tzinfo=datetime.timezone.utc) # maybe no tz shift on this one
+    starttime = datetime.datetime(2023, 8, 7, 0, 0, 0, tzinfo=datetime.timezone.utc)
     f = Fort61Analysis(starttime, 'hans', 'stofs', gauge_station_nums, labels)
 
     # gather extra data from the STOFS-2D-Global Model at the gauges
