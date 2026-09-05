@@ -123,12 +123,17 @@ class Fort61Analysis:
         self.precorr = {}
         self.tidermse = {}
         self.tidecorr = {}
-        if self.period == 'stofs':
+        if self.tides == 'stofs':
             self.stofsrmse = {}
             self.stofscorr = {}
             self.stofsadcrmse = {}
             self.stofsadccorr = {}
 
+        with open(self.rmsefile, 'w') as o:
+            o.write('     gauge, adc_obs_rmse, adc_obs_corr, tide_obs_rmse, tide_obs_corr, adc_tide_rmse, adc_tide_corr')
+            if self.tides == 'stofs':
+                o.write(', stofs_obs_rmse, stofs_obs_corr, adc_stofs_rmse, adc_stofs_corr')
+            o.write(', (RMSE given in meters)\n')
         for gauge in self.gauge_station_nums:
             tideresiduals = self.preelevs[gauge] - self.adcelevs_interpolated[gauge]
             self.tidermse[gauge] = np.sqrt(np.mean(tideresiduals**2))
@@ -142,7 +147,7 @@ class Fort61Analysis:
             self.prermse[gauge] = np.sqrt(np.mean(preresiduals**2))
             self.precorr[gauge] = np.corrcoef(self.obselevs[gauge], self.preelevs[gauge])[0,1]
             
-            if self.period == 'stofs':
+            if self.tides == 'stofs':
                 stofsresiduals = self.obselevs[gauge] - self.stofselevs_interpolated[gauge]
                 self.stofsrmse[gauge] = np.sqrt(np.mean(stofsresiduals**2))
                 self.stofscorr[gauge] = np.corrcoef(self.obselevs[gauge], self.stofselevs_interpolated[gauge])[0,1]
@@ -151,24 +156,20 @@ class Fort61Analysis:
                 self.stofsadcrmse[gauge] = np.sqrt(np.mean(stofsadcresiduals**2))
                 self.stofsadccorr[gauge] = np.corrcoef(self.adcelevs_interpolated[gauge], self.stofselevs_interpolated[gauge])[0,1]
 
-            with open(self.rmsefile, 'w') as o:
-                o.write(f'{self.labels[gauge]} Gauge\n')
-                o.write(f'  ADCIRC results:\n')
-                o.write(f'    RMSE: {self.adcrmse[gauge]:.4f} m\n')
-                o.write(f'    Corr: {self.adccorr[gauge]:.4f}\n')
-                o.write(f'  Tidal Predictions:\n')
-                o.write(f'    RMSE: {self.prermse[gauge]:.4f} m\n')
-                o.write(f'    Corr: {self.precorr[gauge]:.4f}\n')
-                o.write(f'  ADCIRC vs tidal predictions:\n')
-                o.write(f'    RMSE: {self.tidermse[gauge]:.4f} m\n')
-                o.write(f'    Corr: {self.tidecorr[gauge]:.4f}\n')
-                if self.period == 'stofs':
-                    o.write(f'  STOFS model vs gauge data:\n')
-                    o.write(f'    RMSE: {self.stofsrmse[gauge]:.4f} m\n')
-                    o.write(f'    Corr: {self.stofscorr[gauge]:.4f}\n')
-                    o.write(f'  STOFS model vs ADCIRC model:\n')
-                    o.write(f'    RMSE: {self.stofsadcrmse[gauge]:.4f} m\n')
-                    o.write(f'    Corr: {self.stofsadccorr[gauge]:.4f}\n')
+            with open(self.rmsefile, 'a') as o:
+                o.write('{: >11}'.format(f'{self.labels[gauge]},'))
+                o.write('{: >14}'.format(f' {self.adcrmse[gauge]:.4f},'))
+                o.write('{: >14}'.format(f' {self.adccorr[gauge]:.4f},'))
+                o.write('{: >15}'.format(f' {self.prermse[gauge]:.4f},'))
+                o.write('{: >15}'.format(f' {self.precorr[gauge]:.4f},'))
+                o.write('{: >15}'.format(f' {self.tidermse[gauge]:.4f},'))
+                o.write('{: >15}'.format(f' {self.tidecorr[gauge]:.4f},'))
+                if self.tides == 'stofs':
+                    o.write('{: >16}'.format(f' {self.stofsrmse[gauge]:.4f},'))
+                    o.write('{: >16}'.format(f' {self.stofscorr[gauge]:.4f},'))
+                    o.write('{: >16}'.format(f' {self.stofsadcrmse[gauge]:.4f},'))
+                    o.write('{: >16}'.format(f' {self.stofsadccorr[gauge]:.4f}'))
+                o.write('\n')
 
 
     def plot_rmse(self):
@@ -244,7 +245,7 @@ class Fort61Analysis:
 
         self.stofstimes = stofstimes
         self.stofselevs = stofselevs
-        self.stofselevs_interpolated = self.interpolate_to_obstimes(stofstimes, stofselevs)
+        self.stofselevs_interpolated = self.interpolate_to_obstimes(stofstimes[6], stofselevs)
 
         fig, axs = plt.subplots(1, 3, figsize=(20,5))
         for i, gauge in enumerate(self.gauge_station_nums):

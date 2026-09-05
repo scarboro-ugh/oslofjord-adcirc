@@ -33,12 +33,12 @@ def main():
             print('    starting fjordos')
             g = Fort61Analysis(starttimes[period], period, 'fjordos', gauge_station_nums[period], labels[period])
             g.calculate_rmse()
-            g.plot_gauges()
+            g.plot_gauges(showgauge=False)
 
             print('    starting all')
             h = Fort61Analysis(starttimes[period], period, 'all', gauge_station_nums[period], labels[period])
             h.calculate_rmse()
-            h.plot_gauges()
+            h.plot_gauges(showgauge=False)
 
 
     return
