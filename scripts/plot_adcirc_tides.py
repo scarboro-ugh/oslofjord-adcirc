@@ -29,18 +29,19 @@ def main():
         f.calculate_rmse()
         f.plot_gauges(showgauge=False)
         f.harmonic_analysis()
-        exit
 
         if period in ['jan2025', 'jul2025']:
             print('    starting fjordos')
             g = Fort61Analysis(starttimes[period], period, 'fjordos', gauge_station_nums[period], labels[period])
             g.calculate_rmse()
             g.plot_gauges(showgauge=False)
+            g.harmonic_analysis()
 
             print('    starting all')
             h = Fort61Analysis(starttimes[period], period, 'all', gauge_station_nums[period], labels[period])
             h.calculate_rmse()
             h.plot_gauges(showgauge=False)
+            h.harmonic_analysis()
 
 
     return

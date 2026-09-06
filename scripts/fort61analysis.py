@@ -5,6 +5,7 @@ import pytide
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
 import numpy as np
+import pandas as pd
 
 from sklearn.metrics import r2_score
 
@@ -13,6 +14,11 @@ from read_f61 import fort61
 
 # use TeX for figures
 #plt.rcParams.update({'text.usetex': True})
+
+
+major8_constituents =  ['M2', 'S2', 'N2', 'K2', 'K1', 'O1', 'P1', 'Q1']
+fjordos_constituents = ['M2','S2','N2','K1','O1','Q1','M4','MS4','MN4']
+all_constituents =     ['M2','S2','N2','K2','K1','O1','P1','Q1','Mf','Mm','M4','MS4','MN4','2N2','S1']
 
 class Fort61Analysis:
     '''Helper class for plotting and error analysis of fort.61'''
@@ -34,11 +40,14 @@ class Fort61Analysis:
         self.errplotfile = self.outdir + f'plots/{period}_{tides}_error.png'
         self.stofsplotfile = self.outdir + f'plots/{period}_{tides}_STOFS.png'
         self.rmsefile = self.outdir + f'rmse/{period}_{tides}.txt'
+        self.harmonicfile = self.outdir + f'harmonic/{period}_{tides}_ha.png'
 
-        if not os.path.exists(os.path.dirname(os.path.realpath(__file__)) + f'/../out/rmse'):
-            os.makedirs(os.path.dirname(os.path.realpath(__file__)) + f'/../out/rmse')
-        if not os.path.exists(os.path.dirname(os.path.realpath(__file__)) + f'/../out/plots'):
-            os.makedirs(os.path.dirname(os.path.realpath(__file__)) + f'/../out/plots')
+        if not os.path.exists(self.outdir + 'rmse'):
+            os.makedirs(self.outdir + 'rmse')
+        if not os.path.exists(self.outdir + 'plots'):
+            os.makedirs(self.outdir + 'plots')
+        if not os.path.exists(self.outdir + 'harmonic'):
+            os.makedirs(self.outdir + 'harmonic')
 
         # create dictionaries for results
         self.adcelevs = {}
@@ -273,11 +282,33 @@ class Fort61Analysis:
 
     def harmonic_analysis(self):
 
-        major_constituents = ['M2', 'S2', 'N2', 'K2', 'K1', 'O1', 'P1', 'Q1']
+        if self.tides == 'all':
+            constituents = all_constituents
+        elif self.tides == 'fjordos':
+            constituents = fjordos_constituents
+        elif self.tides == 'major8':
+            constituents = major8_constituents
+
+
+        # Convert times to pandas Timestamp for easier handling
+        times_pd = pd.to_datetime(self.adctimes, utc=True)
+        times_np64 = times_pd.values.astype("datetime64")
         
+        fig = plt.figure()
+        ax = fig.add_subplot(projection='polar')
         for gauge in self.gauge_station_nums:
             print("\nPerforming harmonic analysis with pytide...")
-            wt_major8 = pytide.WaveTable(major_constituents)
-            f, vu = wt_major8.compute_nodal_modulations(self.adctimes)
-            w = wt_major8.harmonic_analysis(self.adcelevs[gauge], f, vu)
-            print(w)
+            wt = pytide.WaveTable(constituents)
+            f, vu = wt.compute_nodal_modulations(times_np64)
+            w = wt.harmonic_analysis(self.adcelevs[gauge], f, vu)
+            amplitudes = [np.abs(x) for x in w]
+            phases     = [np.angle(x) for x in w]
+            
+            c = ax.scatter(phases, amplitudes, label=self.labels[gauge])
+            for i, txt in enumerate(constituents):
+                if amplitudes[i] > np.mean(amplitudes):
+                    ax.annotate(txt, (phases[i], amplitudes[i]))
+
+        plt.legend()
+        plt.savefig(self.harmonicfile)
+            
