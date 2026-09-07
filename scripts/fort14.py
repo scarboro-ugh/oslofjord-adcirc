@@ -13,6 +13,22 @@ class Fort14:
         self.filename = filename
         self.parse()
 
+    def __enter__(self):
+        return self
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        del self.nodes
+        del self.filename
+        del self.mesh_name
+        del self.total_elements
+        del self.total_nodes
+        del self.num_open_bounds
+        del self.total_open_bound_nodes
+        del self.open_bounds
+        del self.all_bounds
+        del self.land_bounds
+        del self.num_land_bounds
+        del self.total_land_bound_nodes
+
 
     def parse(self):
         """Parses the fort.14, extracting the node and BC data"""

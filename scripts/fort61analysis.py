@@ -42,6 +42,7 @@ class Fort61Analysis:
         self.rmsefile = self.outdir + f'rmse/{period}_{tides}.txt'
         self.harmonicplotfile = self.outdir + f'harmonic/{period}_{tides}_ha.png'
         self.harmonicfile = self.outdir + f'harmonic/{period}_{tides}_ha.csv'
+        self.residualfile = self.outdir + f'residual/{period}_{tides}_r.csv'
 
         if not os.path.exists(self.outdir + 'rmse'):
             os.makedirs(self.outdir + 'rmse')
@@ -49,6 +50,8 @@ class Fort61Analysis:
             os.makedirs(self.outdir + 'plots')
         if not os.path.exists(self.outdir + 'harmonic'):
             os.makedirs(self.outdir + 'harmonic')
+        if not os.path.exists(self.outdir + 'residual'):
+            os.makedirs(self.outdir + 'residual')
 
         # create dictionaries for results
         self.adcelevs = {}
@@ -311,6 +314,7 @@ class Fort61Analysis:
             ax = fig.add_subplot(projection='polar')
 
         # Perform harmonic analysis at each gauge
+        self.adctides = {}
         for gauge in self.gauge_station_nums:
             print("\nPerforming harmonic analysis with pytide...")
 
@@ -318,6 +322,8 @@ class Fort61Analysis:
             wt = pytide.WaveTable(constituents)
             f, vu = wt.compute_nodal_modulations(times_np64)
             w = wt.harmonic_analysis(self.adcelevs[gauge], f, vu)
+            hp = wt.tide_from_tide_series(times_np64, w)
+            self.adctides[gauge] = hp
             amplitudes_modeled = [np.abs(x)   for x in w]
             phases_modeled     = [np.angle(x) for x in w]
 
@@ -348,3 +354,23 @@ class Fort61Analysis:
             plt.legend()
             plt.savefig(self.harmonicplotfile)
             
+    def calculate_residuals(self):
+        # calculates statistics of residuals (differences between total water level and predicted tides)
+
+        self.obs_residual = {}
+        self.adc_residual = {}
+        self.resid_rmse = {}
+        self.resid_corr = {}
+
+        for gauge in self.gauge_station_nums:
+            # observed residual = obselevs - tideelevs
+            self.obs_residual[gauge] = self.obselevs[gauge] - self.preelevs[gauge]
+
+            # modeled residual = adcelevs - adctides
+            self.adc_residual[gauge] = self.adcelevs[gauge] - self.adctides[gauge]
+
+            resid_residuals = self.obs_residual[gauge] - self.adc_residual[gauge] 
+            self.resid_rmse[gauge] = np.sqrt(np.mean(resid_residuals**2))
+            self.resid_corr[gauge] = np.corrcoef(self.obs_residual[gauge], self.adc_residual[gauge])[0,1]
+            print(f'{self.labels[gauge]} residual RMSE: {self.resid_rmse[gauge]} m')
+            print(f'{self.labels[gauge]} residual Corr: {self.resid_corr[gauge]}')
