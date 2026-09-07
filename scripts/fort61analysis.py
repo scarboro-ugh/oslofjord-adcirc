@@ -40,7 +40,8 @@ class Fort61Analysis:
         self.errplotfile = self.outdir + f'plots/{period}_{tides}_error.png'
         self.stofsplotfile = self.outdir + f'plots/{period}_{tides}_STOFS.png'
         self.rmsefile = self.outdir + f'rmse/{period}_{tides}.txt'
-        self.harmonicfile = self.outdir + f'harmonic/{period}_{tides}_ha.png'
+        self.harmonicplotfile = self.outdir + f'harmonic/{period}_{tides}_ha.png'
+        self.harmonicfile = self.outdir + f'harmonic/{period}_{tides}_ha.csv'
 
         if not os.path.exists(self.outdir + 'rmse'):
             os.makedirs(self.outdir + 'rmse')
@@ -280,7 +281,7 @@ class Fort61Analysis:
         fig.tight_layout(rect=[0, 0.03, 1, 0.95])
         plt.savefig(self.plotfile, dpi=300)
 
-    def harmonic_analysis(self):
+    def harmonic_analysis(self, plot=False):
 
         if self.tides == 'all':
             constituents = all_constituents
@@ -289,26 +290,61 @@ class Fort61Analysis:
         elif self.tides == 'major8':
             constituents = major8_constituents
 
+        # Write constituents list to file
+        constituents_amp   = [x + '_amp'   for x in constituents]
+        constituents_phase = [x + '_phase' for x in constituents]
+        constituents_amp_modeled    = [x + '_m' for x in constituents_amp]
+        constituents_amp_observed   = [x + '_o' for x in constituents_amp]
+        constituents_phase_modeled  = [x + '_m' for x in constituents_phase]
+        constituents_phase_observed = [x + '_o' for x in constituents_phase]
+        with open(self.harmonicfile, 'w') as h:
+            h.write('gauge, ')
+            h.write(', '.join(constituents_amp_modeled + constituents_phase_modeled + constituents_amp_observed + constituents_phase_observed) + '\n')
 
         # Convert times to pandas Timestamp for easier handling
-        times_pd = pd.to_datetime(self.adctimes, utc=True)
+        times_pd   = pd.to_datetime(self.adctimes, utc=True)
         times_np64 = times_pd.values.astype("datetime64")
         
-        fig = plt.figure()
-        ax = fig.add_subplot(projection='polar')
+        if plot:
+            # Create polar plot axis to show complex constituent values
+            fig = plt.figure()
+            ax = fig.add_subplot(projection='polar')
+
+        # Perform harmonic analysis at each gauge
         for gauge in self.gauge_station_nums:
             print("\nPerforming harmonic analysis with pytide...")
+
+            # Harmonic analysis of ADCIRC results
             wt = pytide.WaveTable(constituents)
             f, vu = wt.compute_nodal_modulations(times_np64)
             w = wt.harmonic_analysis(self.adcelevs[gauge], f, vu)
-            amplitudes = [np.abs(x) for x in w]
-            phases     = [np.angle(x) for x in w]
-            
-            c = ax.scatter(phases, amplitudes, label=self.labels[gauge])
-            for i, txt in enumerate(constituents):
-                if amplitudes[i] > np.mean(amplitudes):
-                    ax.annotate(txt, (phases[i], amplitudes[i]))
+            amplitudes_modeled = [np.abs(x)   for x in w]
+            phases_modeled     = [np.angle(x) for x in w]
 
-        plt.legend()
-        plt.savefig(self.harmonicfile)
+            # Convert times to pandas Timestamp for easier handling
+            times_pd_o   = pd.to_datetime(self.obstimes[gauge], utc=True)
+            times_np64_o = times_pd_o.values.astype("datetime64")
+            # Harmonic analysis of gauge data
+            wt_o = pytide.WaveTable(constituents)
+            f_o, vu_o = wt_o.compute_nodal_modulations(times_np64_o)
+            w_o = wt_o.harmonic_analysis(self.obselevs[gauge], f_o, vu_o)
+            amplitudes_observed = [np.abs(x)   for x in w_o]
+            phases_observed     = [np.angle(x) for x in w_o]
+
+            # Write these to file
+            with open(self.harmonicfile, 'a') as h:
+                h.write(self.labels[gauge] + ', ')
+                values_str = [str(round(x,2)) for x in amplitudes_modeled + phases_modeled + amplitudes_observed + phases_observed]
+                h.write(', '.join(values_str) + '\n')
+            
+            # Display constituents on plot, and annotate those with largest amplitude
+            if plot:
+                ax.scatter(phases_modeled, amplitudes_modeled, label=self.labels[gauge])
+                for i, txt in enumerate(constituents):
+                    if amplitudes_modeled[i] > np.mean(amplitudes_modeled):
+                        ax.annotate(txt, (phases_modeled[i], amplitudes_modeled[i]))
+
+        if plot:
+            plt.legend()
+            plt.savefig(self.harmonicplotfile)
             

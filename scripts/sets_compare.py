@@ -184,7 +184,7 @@ def plot_results(times, results, location_name):
     plt.savefig(output_filename, dpi=300, bbox_inches='tight')
     print(f"Plot saved as: {output_filename}")
     
-    plt.show()
+    #plt.show()
 
 def main():
     """Main function to run the tide harmonic analysis."""
