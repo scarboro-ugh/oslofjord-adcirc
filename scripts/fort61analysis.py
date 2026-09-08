@@ -42,6 +42,7 @@ class Fort61Analysis:
         self.rmsefile = self.outdir + f'rmse/{period}_{tides}.txt'
         self.harmonicplotfile = self.outdir + f'harmonic/{period}_{tides}_ha.png'
         self.harmonicfile = self.outdir + f'harmonic/{period}_{tides}_ha.csv'
+        self.adctidefile = self.outdir + f'harmonic/{period}_{tides}_tides.csv'
         self.residualfile = self.outdir + f'residual/{period}_{tides}_r.csv'
 
         if not os.path.exists(self.outdir + 'rmse'):
@@ -315,6 +316,9 @@ class Fort61Analysis:
 
         # Perform harmonic analysis at each gauge
         self.adctides = {}
+        if self.period == 'hans':
+            with open(self.adctidefile, 'w') as tidefile:
+                tidefile.write('adc reconstructed tides\n')
         for gauge in self.gauge_station_nums:
             print("\nPerforming harmonic analysis with pytide...")
 
@@ -324,6 +328,9 @@ class Fort61Analysis:
             w = wt.harmonic_analysis(self.adcelevs[gauge], f, vu)
             hp = wt.tide_from_tide_series(times_np64, w)
             self.adctides[gauge] = hp
+            if self.period == 'hans':
+                with open(self.adctidefile, 'a') as tidefile:
+                    tidefile.write(','.join(str(x) for x in self.adctides[gauge]) + '\n')
             amplitudes_modeled = [np.abs(x)   for x in w]
             phases_modeled     = [np.angle(x) for x in w]
 
@@ -362,15 +369,32 @@ class Fort61Analysis:
         self.resid_rmse = {}
         self.resid_corr = {}
 
+        hans_reconstructed_tides = {}
+        with open(self.adctidefile[:-15] + 'major8_tides.csv', 'r') as tidefile:
+            next(tidefile)
+            for gauge in self.gauge_station_nums:
+                hans_reconstructed_tides[gauge] = [float(x) for x in tidefile.readline().rstrip().split(',')]
+
+        self.adc_residual_interpolated = {}
         for gauge in self.gauge_station_nums:
             # observed residual = obselevs - tideelevs
             self.obs_residual[gauge] = self.obselevs[gauge] - self.preelevs[gauge]
 
             # modeled residual = adcelevs - adctides
-            self.adc_residual[gauge] = self.adcelevs[gauge] - self.adctides[gauge]
+            self.adc_residual[gauge] = np.array(self.adcelevs[gauge]) - np.array(hans_reconstructed_tides[gauge])
+        # interpolate residual to observation times
+        self.adc_residual_interpolated = self.interpolate_to_obstimes(self.adctimes, self.adc_residual)
 
-            resid_residuals = self.obs_residual[gauge] - self.adc_residual[gauge] 
+        # compute RMSE and correlation
+        for gauge in self.gauge_station_nums:
+            resid_residuals = self.obs_residual[gauge] - self.adc_residual_interpolated[gauge] 
             self.resid_rmse[gauge] = np.sqrt(np.mean(resid_residuals**2))
-            self.resid_corr[gauge] = np.corrcoef(self.obs_residual[gauge], self.adc_residual[gauge])[0,1]
+            self.resid_corr[gauge] = np.corrcoef(self.obs_residual[gauge], self.adc_residual_interpolated[gauge])[0,1]
             print(f'{self.labels[gauge]} residual RMSE: {self.resid_rmse[gauge]} m')
             print(f'{self.labels[gauge]} residual Corr: {self.resid_corr[gauge]}')
+
+        # write to output file
+        with open(self.residualfile, 'w') as r:
+            r.write('gauge,rmse,corr\n')
+            for gauge in self.gauge_station_nums:
+                r.write(f'{self.labels[gauge]},{round(self.resid_rmse[gauge], 2)},{round(self.resid_corr[gauge], 2)}\n')
