@@ -295,15 +295,15 @@ class Fort61Analysis:
             constituents = major8_constituents
 
         # Write constituents list to file
-        constituents_amp   = [x + '_amp'   for x in constituents]
-        constituents_phase = [x + '_phase' for x in constituents]
-        constituents_amp_modeled    = [x + '_m' for x in constituents_amp]
-        constituents_amp_observed   = [x + '_o' for x in constituents_amp]
-        constituents_phase_modeled  = [x + '_m' for x in constituents_phase]
-        constituents_phase_observed = [x + '_o' for x in constituents_phase]
+        amplitudes_modeled = {}
+        phases_modeled     = {}
+        amplitudes_observed = {}
+        phases_observed     = {}
         with open(self.harmonicfile, 'w') as h:
-            h.write('gauge, ')
-            h.write(', '.join(constituents_amp_modeled + constituents_phase_modeled + constituents_amp_observed + constituents_phase_observed) + '\n')
+            h.write('  constituent, ')
+            h.write('viker_obs_amp, viker_mod_amp, viker_obs_phase, viker_mod_phase, ')
+            h.write('  osc_obs_amp,   osc_mod_amp,   osc_obs_phase,   osc_mod_phase, ')
+            h.write(' oslo_obs_amp,  oslo_mod_amp,  oslo_obs_phase,  oslo_mod_phase\n')
 
         # Convert times to pandas Timestamp for easier handling
         times_pd   = pd.to_datetime(self.adctimes, utc=True)
@@ -331,8 +331,8 @@ class Fort61Analysis:
             if self.period == 'hans':
                 with open(self.adctidefile, 'a') as tidefile:
                     tidefile.write(','.join(str(x) for x in self.adctides[gauge]) + '\n')
-            amplitudes_modeled = [np.abs(x)   for x in w]
-            phases_modeled     = [np.angle(x) for x in w]
+            amplitudes_modeled[gauge] = [np.abs(x)   for x in w]
+            phases_modeled[gauge]     = [np.angle(x) for x in w]
 
             # Convert times to pandas Timestamp for easier handling
             times_pd_o   = pd.to_datetime(self.obstimes[gauge], utc=True)
@@ -341,21 +341,24 @@ class Fort61Analysis:
             wt_o = pytide.WaveTable(constituents)
             f_o, vu_o = wt_o.compute_nodal_modulations(times_np64_o)
             w_o = wt_o.harmonic_analysis(self.obselevs[gauge], f_o, vu_o)
-            amplitudes_observed = [np.abs(x)   for x in w_o]
-            phases_observed     = [np.angle(x) for x in w_o]
+            amplitudes_observed[gauge] = [np.abs(x)   for x in w_o]
+            phases_observed[gauge]     = [np.angle(x) for x in w_o]
 
-            # Write these to file
-            with open(self.harmonicfile, 'a') as h:
-                h.write(self.labels[gauge] + ', ')
-                values_str = [str(round(x,2)) for x in amplitudes_modeled + phases_modeled + amplitudes_observed + phases_observed]
-                h.write(', '.join(values_str) + '\n')
-            
             # Display constituents on plot, and annotate those with largest amplitude
             if plot:
-                ax.scatter(phases_modeled, amplitudes_modeled, label=self.labels[gauge])
+                ax.scatter(phases_modeled[gauge], amplitudes_modeled[gauge], label=self.labels[gauge])
                 for i, txt in enumerate(constituents):
-                    if amplitudes_modeled[i] > np.mean(amplitudes_modeled):
-                        ax.annotate(txt, (phases_modeled[i], amplitudes_modeled[i]))
+                    if amplitudes_modeled[gauge][i] > np.mean(amplitudes_modeled[gauge]):
+                        ax.annotate(txt, (phases_modeled[gauge][i], amplitudes_modeled[gauge][i]))
+
+        # Write these to file
+        with open(self.harmonicfile, 'a') as h:
+            for i, constituent in enumerate(constituents):
+                line = constituent
+                for gauge in self.gauge_station_nums:
+                    line += ' & '
+                    line += ' & '.join(str(round(x,2)) for x in [amplitudes_observed[gauge][i], amplitudes_modeled[gauge][i], phases_observed[gauge][i], phases_modeled[gauge][i]])
+                h.write(line + ' \\\\ \n')
 
         if plot:
             plt.legend()
