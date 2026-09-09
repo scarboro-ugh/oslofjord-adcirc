@@ -46,6 +46,7 @@ class Fort61Analysis:
         self.harmonicfile = self.outdir + f'harmonic/{period}_{tides}_ha.csv'
         self.adctidefile = self.outdir + f'harmonic/{period}_{tides}_tides.csv'
         self.residualfile = self.outdir + f'residual/{period}_{tides}_r.csv'
+        self.plotresidualfile = self.outdir + f'residual/{period}_{tides}_r.png'
 
         if not os.path.exists(self.outdir + 'rmse'):
             os.makedirs(self.outdir + 'rmse')
@@ -252,9 +253,36 @@ class Fort61Analysis:
         fig.tight_layout(rect=[0, 0.03, 1, 0.95])
         plt.savefig(self.plotfile, dpi=300)
 
+    def plot_gauges_with_residuals(self):
+        # Creates plot for each gauge, showing predicted tides, simulated water levels, and optionally, observed data
+
+        if not hasattr(self, 'obs_residual'):
+            self.calculate_residuals()
+
+        fig, axs = plt.subplots(1, 3, figsize=(20,5))
+        for i, gauge in enumerate(self.gauge_station_nums):
+
+            axs[i].plot(self.pretimes[gauge], self.preelevs[gauge], label='NMA Tide Preds')
+            axs[i].plot(self.adctimes, self.adcelevs[gauge], label='ADCIRC Results')
+            axs[i].plot(self.obstimes[gauge], self.obs_residual[gauge], label='Observed Resids')
+            axs[i].plot(self.adctimes, self.adc_residual[gauge], label='Modeled Resids')
+
+            axs[i].grid(True)
+            axs[i].set_title(self.labels[gauge], fontsize=20)
+            axs[i].set_xlabel('Date', fontsize=20)
+
+            axs[i].tick_params(labelsize=18)
+            axs[i].xaxis.set_major_formatter(mdates.DateFormatter('%d %b'))
+            for label in axs[i].xaxis.get_ticklabels()[::2]:
+                label.set_visible(False)
+
+        axs[0].set_ylabel('Surface elevation $\\zeta$ (m)', fontsize=20)
+        axs[2].legend(fontsize=18)
+        fig.tight_layout(rect=[0, 0.03, 1, 0.95])
+        plt.savefig(self.plotresidualfile, dpi=300)
+
     def plot_stofs(self, stofstimes, stofselevs, met=False):
         # Creates plot for each gauge, showing simulated water levels from STOFS and ADCIRC (with STOFS forcing), along with observed data
-        # eventually add MET operational model too?
 
         if met:
             self.gather_met_data()
@@ -337,9 +365,8 @@ class Fort61Analysis:
 
         # Perform harmonic analysis at each gauge
         self.adctides = {}
-        if self.period == 'hans':
-            with open(self.adctidefile, 'w') as tidefile:
-                tidefile.write('adc reconstructed tides\n')
+        with open(self.adctidefile, 'w') as tidefile:
+            tidefile.write('adc reconstructed tides\n')
         for gauge in self.gauge_station_nums:
             print("\nPerforming harmonic analysis with pytide...")
 
@@ -349,9 +376,8 @@ class Fort61Analysis:
             w = wt.harmonic_analysis(self.adcelevs[gauge], f, vu)
             hp = wt.tide_from_tide_series(times_np64, w)
             self.adctides[gauge] = hp
-            if self.period == 'hans':
-                with open(self.adctidefile, 'a') as tidefile:
-                    tidefile.write(','.join(str(x) for x in self.adctides[gauge]) + '\n')
+            with open(self.adctidefile, 'a') as tidefile:
+                tidefile.write(','.join(str(x) for x in self.adctides[gauge]) + '\n')
             amplitudes_modeled[gauge] = [np.abs(x)   for x in w]
             phases_modeled[gauge]     = [np.angle(x) for x in w]
 
@@ -393,11 +419,15 @@ class Fort61Analysis:
         self.resid_rmse = {}
         self.resid_corr = {}
 
-        hans_reconstructed_tides = {}
-        with open(self.adctidefile[:-15] + 'major8_tides.csv', 'r') as tidefile:
+        reconstructed_tides = {}
+        if self.tides == 'stofs':
+            tidefilename = self.adctidefile[:-15] + 'major8_tides.csv'
+        else:
+            tidefilename = self.adctidefile
+        with open(tidefilename, 'r') as tidefile:
             next(tidefile)
             for gauge in self.gauge_station_nums:
-                hans_reconstructed_tides[gauge] = [float(x) for x in tidefile.readline().rstrip().split(',')]
+                reconstructed_tides[gauge] = [float(x) for x in tidefile.readline().rstrip().split(',')]
 
         self.adc_residual_interpolated = {}
         for gauge in self.gauge_station_nums:
@@ -405,7 +435,7 @@ class Fort61Analysis:
             self.obs_residual[gauge] = self.obselevs[gauge] - self.preelevs[gauge]
 
             # modeled residual = adcelevs - adctides
-            self.adc_residual[gauge] = np.array(self.adcelevs[gauge]) - np.array(hans_reconstructed_tides[gauge])
+            self.adc_residual[gauge] = np.array(self.adcelevs[gauge]) - np.array(reconstructed_tides[gauge])
         # interpolate residual to observation times
         self.adc_residual_interpolated = self.interpolate_to_obstimes(self.adctimes, self.adc_residual)
 
