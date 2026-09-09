@@ -11,6 +11,7 @@ from sklearn.metrics import r2_score
 
 from read_xml import XML
 from read_f61 import fort61
+from netCDF4 import Dataset
 
 # use TeX for figures
 #plt.rcParams.update({'text.usetex': True})
@@ -34,6 +35,7 @@ class Fort61Analysis:
         
         self.infile = os.path.dirname(os.path.realpath(__file__)) + f'/../61/{period}_{tides}.61'
         self.xmlfile = os.path.dirname(os.path.realpath(__file__)) + f'/../gauge_data/{period}.xml'
+        self.metfile = os.path.dirname(os.path.realpath(__file__)) + f'/../met/kyststasjoner_norge.nc2023080600'
         self.outdir = os.path.dirname(os.path.realpath(__file__)) + f'/../out/'
 
         self.plotfile = self.outdir + f'plots/{period}_{tides}_nogauge.png'
@@ -250,9 +252,12 @@ class Fort61Analysis:
         fig.tight_layout(rect=[0, 0.03, 1, 0.95])
         plt.savefig(self.plotfile, dpi=300)
 
-    def plot_stofs(self, stofstimes, stofselevs):
+    def plot_stofs(self, stofstimes, stofselevs, met=False):
         # Creates plot for each gauge, showing simulated water levels from STOFS and ADCIRC (with STOFS forcing), along with observed data
         # eventually add MET operational model too?
+
+        if met:
+            self.gather_met_data()
 
         self.stofstimes = np.array(stofstimes)
         self.stofselevs = stofselevs
@@ -269,6 +274,8 @@ class Fort61Analysis:
 
             axs[i].plot(self.adctimes, self.adcelevs[gauge], label='Oslofjord (STOFS forcing)')
             axs[i].plot(self.stofstimes, self.stofselevs[gauge], label='STOFS model')
+            if met:
+                axs[i].plot(self.mettimes[gauge], self.metelevs[gauge], label='MET forecast')
             axs[i].plot(self.obstimes[gauge], self.obselevs[gauge], 'k', linestyle='--', label='Observed TWL')
 
             axs[i].grid(True)
@@ -284,6 +291,20 @@ class Fort61Analysis:
         axs[2].legend(fontsize=18)
         fig.tight_layout(rect=[0, 0.03, 1, 0.95])
         plt.savefig(self.plotfile, dpi=300)
+
+    def gather_met_data():
+        metdata = Dataset('kyststasjoner_norge.nc2023080600', 'r', format="NETCDF4")
+        self.mettimes = []
+        self.metelevs = {}
+        self.metelevs[7] = [] # osl
+        self.metelevs[6] = [] # osc
+        self.metelevs[8] = [] # vik
+        for i in range(121):
+            self.mettimes.append(datetime.datetime(1970,1,1) + datetime.timedelta(seconds=float(data.variables['time'][i].data)))
+            self.metelevs[7].append(data.variables['stormsurge_corrected'][i][51][0][2])
+            self.metelevs[6].append(data.variables['stormsurge_corrected'][i][51][0][1])
+            self.metelevs[8].append(data.variables['stormsurge_corrected'][i][51][0][0])
+
 
     def harmonic_analysis(self, plot=False):
 

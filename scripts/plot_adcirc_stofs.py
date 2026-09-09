@@ -62,7 +62,7 @@ def main():
 
     # gather extra data from the STOFS-2D-Global Model at the gauges
     stofstimes, stofselevs = extract_stofs_data(starttime, station_coords, days=3)
-    f.plot_stofs(stofstimes, stofselevs)
+    f.plot_stofs(stofstimes, stofselevs, met=True)
 
     f.calculate_rmse()
     #f.plot_rmse()
