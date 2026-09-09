@@ -14,15 +14,16 @@ with Fort14(f'/Users/ms/workspace/work/oslofjord/mesh/hans_f63/stofs_2d_glo_grid
         #    continue
 
         # add node in domain to list
-        if node.lat > 58.9 and node.lat < 60 and node.lon > 10.2 and node.lon < 11.2:
+        if node.lat > 58.7 and node.lat < 60 and node.lon > 9.9 and node.lon < 11.3:
             nodes_in_oslofjord.append(node.index)
 num_nodes = len(nodes_in_oslofjord)
+print(f'{num_nodes} nodes...')
 
 
 # calculate max (std?) of each of them over the whole time period
 max_at_nodes = {}
-for i in range(3):
-    date = datetime.datetime(2023, 8, 8, 0, 0) + datetime.timedelta(hours=i*6)
+for i in range(16):
+    date = datetime.datetime(2023, 8, 7, 0, 0) + datetime.timedelta(hours=i*6)
     date_str = date.strftime('%Y%m%d%H')
 
     print(f'calculating max for {date_str}\n')
@@ -35,8 +36,14 @@ for i in range(3):
             if node in max_at_nodes:
                 new_max = max(max_at_nodes[node], new_max)
 
+            # store
             max_at_nodes[node] = new_max
 
+    
+            # print some updates
+
+            if node == 6870930:
+                print(f'New max for node 6870930: {new_max}')
             counter += 1
             if counter % 50 == 0:
                 print(f'    {counter} / {num_nodes}')
