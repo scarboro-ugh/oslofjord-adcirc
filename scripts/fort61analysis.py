@@ -381,8 +381,8 @@ class Fort61Analysis:
             self.adctides[gauge] = hp
             with open(self.adctidefile, 'a') as tidefile:
                 tidefile.write(','.join(str(x) for x in self.adctides[gauge]) + '\n')
-            amplitudes_modeled[gauge] = [np.abs(x)   for x in w]
-            phases_modeled[gauge]     = [np.angle(x) for x in w]
+            amplitudes_modeled[gauge] = [np.abs(x) * 100       for x in w] # convert to cm
+            phases_modeled[gauge]     = [np.angle(x, deg=True) for x in w]
 
             # Convert times to pandas Timestamp for easier handling
             times_pd_o   = pd.to_datetime(self.obstimes[gauge], utc=True)
@@ -391,8 +391,8 @@ class Fort61Analysis:
             wt_o = pytide.WaveTable(constituents)
             f_o, vu_o = wt_o.compute_nodal_modulations(times_np64_o)
             w_o = wt_o.harmonic_analysis(self.obselevs[gauge], f_o, vu_o)
-            amplitudes_observed[gauge] = [np.abs(x)   for x in w_o]
-            phases_observed[gauge]     = [np.angle(x) for x in w_o]
+            amplitudes_observed[gauge] = [np.abs(x) * 100       for x in w_o] # convert to cm
+            phases_observed[gauge]     = [np.angle(x, deg=True) for x in w_o]
 
             # Display constituents on plot, and annotate those with largest amplitude
             if plot:

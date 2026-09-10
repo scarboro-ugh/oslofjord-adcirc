@@ -21,7 +21,7 @@ class XML:
                     if obs.attrib['type'] == datatype:
                         for timestep in obs:
                             time = datetime.strptime(timestep.attrib['time'], '%Y-%m-%dT%H:%M:%S%z')
-                            waterlevel = float(timestep.attrib['value']) / 100
+                            waterlevel = float(timestep.attrib['value']) / 100 # convert to m
 
                             times.append(time)
                             elevs.append(waterlevel)

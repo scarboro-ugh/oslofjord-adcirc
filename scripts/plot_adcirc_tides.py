@@ -15,8 +15,8 @@ labels = {
     'jul2025': {31:'Viker',29:'Oscarsborg',30:'Oslo'}
 }
 starttimes = {
-    'sept2022' : datetime.datetime(2022, 9, 5, 0, 0, 0, tzinfo=datetime.timezone.utc), # maybe no tz shift on this one
-    'hans'     : datetime.datetime(2023, 8, 7, 0, 0, 0, tzinfo=datetime.timezone.utc), # maybe no tz shift on this one
+    'sept2022' : datetime.datetime(2022, 9, 5, 0, 0, 0, tzinfo=datetime.timezone.utc),
+    'hans'     : datetime.datetime(2023, 8, 7, 0, 0, 0, tzinfo=datetime.timezone.utc),
     'jan2025'  : datetime.datetime(2025, 1, 1, 0, 0, 0, tzinfo=datetime.timezone.utc),
     'jul2025'  : datetime.datetime(2025, 7, 1, 0, 0, 0, tzinfo=datetime.timezone.utc)
 }
