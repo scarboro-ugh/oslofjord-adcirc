@@ -303,7 +303,7 @@ class Fort61Analysis:
             axs[i].plot(self.adctimes, self.adcelevs[gauge], label='Oslofjord (STOFS forcing)')
             axs[i].plot(self.stofstimes, self.stofselevs[gauge], label='STOFS model')
             if met:
-                axs[i].plot(self.mettimes[gauge], self.metelevs[gauge], label='MET forecast')
+                axs[i].plot(self.mettimes, self.metelevs[gauge], label='MET forecast')
             axs[i].plot(self.obstimes[gauge], self.obselevs[gauge], 'k', linestyle='--', label='Observed TWL')
 
             axs[i].grid(True)
@@ -320,18 +320,21 @@ class Fort61Analysis:
         fig.tight_layout(rect=[0, 0.03, 1, 0.95])
         plt.savefig(self.plotfile, dpi=300)
 
-    def gather_met_data():
-        metdata = Dataset('kyststasjoner_norge.nc2023080600', 'r', format="NETCDF4")
+    def gather_met_data(self):
+        metdata = Dataset(self.metfile, 'r', format="NETCDF4")
         self.mettimes = []
         self.metelevs = {}
         self.metelevs[7] = [] # osl
         self.metelevs[6] = [] # osc
         self.metelevs[8] = [] # vik
         for i in range(121):
-            self.mettimes.append(datetime.datetime(1970,1,1) + datetime.timedelta(seconds=float(data.variables['time'][i].data)))
-            self.metelevs[7].append(data.variables['stormsurge_corrected'][i][51][0][2])
-            self.metelevs[6].append(data.variables['stormsurge_corrected'][i][51][0][1])
-            self.metelevs[8].append(data.variables['stormsurge_corrected'][i][51][0][0])
+            time = datetime.datetime(1970,1,1) + datetime.timedelta(seconds=float(metdata.variables['time'][i].data)) #+ datetime.timedelta(hours=5)
+            if time > datetime.datetime(2023,8,6,22) and time < datetime.datetime(2023,8,10,2):
+                twl = metdata.variables['totalwater'][i][51][0]
+                self.mettimes.append(time)
+                self.metelevs[7].append(twl[2])
+                self.metelevs[6].append(twl[1])
+                self.metelevs[8].append(twl[0])
 
 
     def harmonic_analysis(self, plot=False):
