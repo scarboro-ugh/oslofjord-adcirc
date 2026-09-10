@@ -277,8 +277,9 @@ class Fort61Analysis:
                 label.set_visible(False)
 
         axs[0].set_ylabel('Surface elevation $\\zeta$ (m)', fontsize=20)
-        axs[2].legend(fontsize=18)
-        fig.tight_layout(rect=[0, 0.03, 1, 0.95])
+        handles, labels = axs[0].get_legend_handles_labels()
+        fig.legend(handles, labels, fontsize=18, ncol=4, loc=[0.37,0.91])
+        fig.tight_layout(rect=[0, 0.03, 1, 0.91])
         plt.savefig(self.plotresidualfile, dpi=300)
 
     def plot_stofs(self, stofstimes, stofselevs, met=False):
