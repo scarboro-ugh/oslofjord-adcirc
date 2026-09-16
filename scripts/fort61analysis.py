@@ -1,6 +1,6 @@
 import datetime
 import os
-import pytide
+import utide
 
 import matplotlib.pyplot as plt
 import matplotlib.dates as mdates
@@ -12,14 +12,16 @@ from sklearn.metrics import r2_score
 from read_xml import XML
 from read_f61 import fort61
 from netCDF4 import Dataset
+from filters import doodson_filter
 
 # use TeX for figures
 #plt.rcParams.update({'text.usetex': True})
 
 
-major8_constituents =  ['M2', 'S2', 'N2', 'K2', 'K1', 'O1', 'P1', 'Q1']
+four_constituents    = ['M2','S2','K1','O1']
+major8_constituents  = ['M2','S2','N2','K2','K1','O1','P1','Q1']
 fjordos_constituents = ['M2','S2','N2','K1','O1','Q1','M4','MS4','MN4']
-all_constituents =     ['M2','S2','N2','K2','K1','O1','P1','Q1','Mf','Mm','M4','MS4','MN4','2N2','S1']
+all_constituents     = ['M2','S2','N2','K2','K1','O1','P1','Q1','Mf','Mm','M4','MS4','MN4','2N2','S1']
 
 class Fort61Analysis:
     '''Helper class for plotting and error analysis of fort.61'''
@@ -257,15 +259,17 @@ class Fort61Analysis:
         # Creates plot for each gauge, showing predicted tides, simulated water levels, and optionally, observed data
 
         if not hasattr(self, 'obs_residual'):
-            self.calculate_residuals()
+            self.harmonic_analysis()
 
         fig, axs = plt.subplots(1, 3, figsize=(20,5))
         for i, gauge in enumerate(self.gauge_station_nums):
 
             axs[i].plot(self.pretimes[gauge], self.preelevs[gauge], label='NMA Tide Preds')
             axs[i].plot(self.adctimes, self.adcelevs[gauge], label='ADCIRC Results')
-            axs[i].plot(self.obstimes[gauge], self.obs_residual[gauge], label='Observed Resids')
-            axs[i].plot(self.adctimes, self.adc_residual[gauge], label='Modeled Resids')
+            #axs[i].plot(self.obstimes[gauge], self.obs_residual[gauge], label='Observed Resids')
+            #axs[i].plot(self.adctimes, self.adc_residual[gauge], label='Modeled Resids')
+            axs[i].plot(self.resid_times, self.obs_residual[gauge], label='Observed Resids')
+            axs[i].plot(self.resid_times, self.adc_residual_interpolated[gauge], label='Modeled Resids')
 
             axs[i].grid(True)
             axs[i].set_title(self.labels[gauge], fontsize=20)
@@ -338,7 +342,7 @@ class Fort61Analysis:
                 self.metelevs[8].append(twl[0])
 
 
-    def harmonic_analysis(self, plot=False):
+    def harmonic_analysis_orig(self, plot=False):
 
         if self.tides == 'all':
             constituents = all_constituents
@@ -415,39 +419,81 @@ class Fort61Analysis:
             plt.legend()
             plt.savefig(self.harmonicplotfile)
             
-    def calculate_residuals(self):
+    def harmonic_analysis(self):
         # calculates statistics of residuals (differences between total water level and predicted tides)
 
-        self.obs_residual = {}
-        self.adc_residual = {}
-        self.resid_rmse = {}
-        self.resid_corr = {}
+        # only four satisfy our rayleigh condition
+        constituents = four_constituents
 
-        reconstructed_tides = {}
-        if self.tides == 'stofs':
-            tidefilename = self.adctidefile[:-15] + 'major8_tides.csv'
-        else:
-            tidefilename = self.adctidefile
-        with open(tidefilename, 'r') as tidefile:
-            next(tidefile)
-            for gauge in self.gauge_station_nums:
-                reconstructed_tides[gauge] = [float(x) for x in tidefile.readline().rstrip().split(',')]
+        self.adctides = {}
+
+        gauge_lats = {'Viker': 59.036046, 'Oscarsborg': 59.678073, 'Oslo': 59.908559}
 
         self.adc_residual_interpolated = {}
+        self.obs_residual = {}
+        self.resid_rmse = {}
+        self.resid_corr = {}
         for gauge in self.gauge_station_nums:
-            # observed residual = obselevs - tideelevs
-            self.obs_residual[gauge] = self.obselevs[gauge] - self.preelevs[gauge]
+            lat = gauge_lats[self.labels[gauge]]
 
-            # modeled residual = adcelevs - adctides
-            self.adc_residual[gauge] = np.array(self.adcelevs[gauge]) - np.array(reconstructed_tides[gauge])
-        # interpolate residual to observation times
-        self.adc_residual_interpolated = self.interpolate_to_obstimes(self.adctimes, self.adc_residual)
+            # Load raw observations and astronomical prediction
+            t_raw, e_obs_raw = self.gauge_file.getdata(self.labels[gauge], 'observation')
+            _, e_pred_raw = self.gauge_file.getdata(self.labels[gauge], 'prediction')
 
-        # compute RMSE and correlation
-        for gauge in self.gauge_station_nums:
-            resid_residuals = self.obs_residual[gauge] - self.adc_residual_interpolated[gauge] 
-            self.resid_rmse[gauge] = np.sqrt(np.mean(resid_residuals**2))
+            t_obs_utc = pd.to_datetime(t_raw, utc=True)
+            s_obs = pd.Series(self.obselevs[gauge], index=t_obs_utc)
+            s_pred = pd.Series(e_pred_raw, index=t_obs_utc)
+
+            # Hourly resample
+            s_obs_hr = s_obs.resample('1h').mean()
+            s_pred_hr = s_pred.resample('1h').mean()
+
+            # Doodson filter
+            e_obs_desurged, e_surge, t_common = doodson_filter(s_obs_hr)
+            e_pred_common = s_pred_hr.loc[t_common]
+
+            # Load ADCIRC model elevations
+            _, e_adc_raw = self.f61.getdata(gauge)
+            e_adc_clean = [0.0 if x == -99999.0 else x for x in e_adc_raw]
+            s_adc = pd.Series(e_adc_clean, index=pd.to_datetime(self.f61.gettimes(), utc=True))
+            s_adc_hr = s_adc.resample('1h').mean()
+            e_adc_common = s_adc_hr.loc[t_common]
+
+            # Direct inversion without inference (M2, S2, K1, O1)
+            sol_obs_dir = utide.solve(
+                t_common, e_obs_desurged.values, lat=lat, constit=constituents,
+                method='ols', conf_int='none', verbose=False
+            )
+
+            sol_adc_dir = utide.solve(
+                t_common, e_adc_common.values, lat=lat, constit=constituents,
+                method='ols', conf_int='none', verbose=False
+            )
+
+            # Reconstruct tides
+            self.adctides[gauge] = utide.reconstruct(t_common, sol_adc_dir).h
+            adcelevs_interp = utide.reconstruct(t_common, sol_obs_dir).h
+
+            self.adcelevs_r = np.array(e_adc_common.values)
+            #self.obselevs_r = np.array(e_obs_desurged.values)
+            self.obselevs_r = np.array(e_surge.values)
+
+            self.adc_residual_interpolated[gauge] = self.adcelevs_r - np.array(self.adctides[gauge])
+            self.obs_residual[gauge] = self.obselevs_r - np.array(e_pred_common.values)
+
+            self.resid_times = t_common
+
+            resid_resids = self.obs_residual[gauge] - self.adc_residual_interpolated[gauge]
+            self.resid_rmse[gauge] = np.sqrt(np.mean(resid_resids**2))
             self.resid_corr[gauge] = np.corrcoef(self.obs_residual[gauge], self.adc_residual_interpolated[gauge])[0,1]
+            #fig = plt.figure()
+            #ax = plt.gca()
+            #plt.plot(self.resid_times, self.adc_residual_interpolated[gauge], label='adc residual')
+            #plt.plot(self.resid_times, self.obs_residual[gauge], label='obs residual')
+            #plt.text(0.5, 0.1, f'corr: {round(self.resid_corr[gauge], 2)}\nrmse: {round(100*self.resid_rmse[gauge])}', transform=ax.transAxes)
+            #plt.legend()
+            #plt.grid(True)
+            #plt.show()
             print(f'{self.labels[gauge]} residual RMSE: {self.resid_rmse[gauge]} m')
             print(f'{self.labels[gauge]} residual Corr: {self.resid_corr[gauge]}')
 
@@ -456,3 +502,4 @@ class Fort61Analysis:
             r.write('gauge,rmse,corr\n')
             for gauge in self.gauge_station_nums:
                 r.write(f'{self.labels[gauge]},{round(self.resid_rmse[gauge], 2)},{round(self.resid_corr[gauge], 2)}\n')
+
