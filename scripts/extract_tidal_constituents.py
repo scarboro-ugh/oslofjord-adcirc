@@ -25,16 +25,18 @@ from read_f61 import fort61
 
 #XML_FILE = 'sept2022.xml'
 #ADC_FILE = 'sept2022_major8.61'
-XML_FILE = 'jul2025.xml'
-ADC_FILE = 'jul2025_major8.61'
+#XML_FILE = 'jul2025.xml'
+#ADC_FILE = 'jul2025_major8.61'
+XML_FILE = 'hans.xml'
+ADC_FILE = 'hans_major8.61'
 OUTPUT_TEX = 'manuscript_table.tex'
 
 GAUGES = ['Viker', 'Oscarsborg', 'Oslo']
-GAUGE_CONFIG = {
-    'Viker': {'station_num': 31, 'lat': 59.036046, 'lon': 10.949769},
-    'Oscarsborg': {'station_num': 29, 'lat': 59.678073, 'lon': 10.604861},
-    'Oslo': {'station_num': 30, 'lat': 59.908559, 'lon': 10.734510}
-}
+#GAUGE_CONFIG = {
+#    'Viker': {'station_num': 31, 'lat': 59.036046, 'lon': 10.949769},
+#    'Oscarsborg': {'station_num': 29, 'lat': 59.678073, 'lon': 10.604861},
+#    'Oslo': {'station_num': 30, 'lat': 59.908559, 'lon': 10.734510}
+#}
 #GAUGE_CONFIG = {
 #    'Viker': {'station_num': 8, 'lat': 59.036046, 'lon': 10.949769},
 #    'Oscarsborg': {'station_num': 6, 'lat': 59.678073, 'lon': 10.604861},
@@ -70,8 +72,11 @@ def apply_doodson_filter(series_hourly):
 def run_analysis():
     xml = XML(XML_FILE)
     #f61 = fort61(datetime.datetime(2022, 9, 5, 0, 0, 0, tzinfo=datetime.timezone.utc), ADC_FILE)
-    f61 = fort61(datetime.datetime(2025, 7, 1, 0, 0, 0, tzinfo=datetime.timezone.utc), ADC_FILE)
+    f61 = fort61(datetime.datetime(2023, 8, 7, 0, 0, 0, tzinfo=datetime.timezone.utc), ADC_FILE)
     
+    #constituents = ['M2','S2','K1','O1']    
+    constituents = ['M2','K1']
+
     results = {}
     
     for g in GAUGES:
@@ -104,34 +109,34 @@ def run_analysis():
         # Inversion with Doodson astronomical inference (M2, S2, K2*, K1, P1*, O1)
         sol_obs_inf = utide.solve(
             t_common, e_obs_desurged.values, lat=lat,
-            constit=['M2', 'S2', 'K1', 'O1'], infer=INFER_CONFIG,
+            constit=constituents, infer=INFER_CONFIG,
             method='ols', conf_int='none', verbose=False
         )
         sol_pred_inf = utide.solve(
             t_common, e_pred_common.values, lat=lat,
-            constit=['M2', 'S2', 'K1', 'O1'], infer=INFER_CONFIG,
+            constit=constituents, infer=INFER_CONFIG,
             method='ols', conf_int='none', verbose=False
         )
         sol_adc_inf = utide.solve(
             t_common, e_adc_common.values, lat=lat,
-            constit=['M2', 'S2', 'K1', 'O1'], infer=INFER_CONFIG,
+            constit=constituents, infer=INFER_CONFIG,
             method='ols', conf_int='none', verbose=False
         )
         
         # Direct inversion without inference (M2, S2, K1, O1)
         sol_obs_dir = utide.solve(
             t_common, e_obs_desurged.values, lat=lat,
-            constit=['M2', 'S2', 'K1', 'O1'],
+            constit=constituents,
             method='ols', conf_int='none', verbose=False
         )
         sol_pred_dir = utide.solve(
             t_common, e_pred_common.values, lat=lat,
-            constit=['M2', 'S2', 'K1', 'O1'],
+            constit=constituents,
             method='ols', conf_int='none', verbose=False
         )
         sol_adc_dir = utide.solve(
             t_common, e_adc_common.values, lat=lat,
-            constit=['M2', 'S2', 'K1', 'O1'],
+            constit=constituents,
             method='ols', conf_int='none', verbose=False
         )
         

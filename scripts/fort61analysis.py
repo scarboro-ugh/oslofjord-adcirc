@@ -458,6 +458,8 @@ class Fort61Analysis:
             s_adc = pd.Series(e_adc_clean, index=pd.to_datetime(self.f61.gettimes(), utc=True))
             s_adc_hr = s_adc.resample('1h').mean()
             e_adc_common = s_adc_hr.loc[t_common]
+            
+            e_adc_desurged, e_adc_surge, _ = doodson_filter(s_adc_hr)
 
             # Direct inversion without inference (M2, S2, K1, O1)
             sol_obs_dir = utide.solve(
@@ -469,14 +471,22 @@ class Fort61Analysis:
                 t_common, e_adc_common.values, lat=lat, constit=constituents,
                 method='ols', conf_int='none', verbose=False
             )
+            sol_adc_dir_desurged = utide.solve(
+                t_common, e_adc_desurged.values, lat=lat, constit=constituents,
+                method='ols', conf_int='none', verbose=False
+            )
 
             # Reconstruct tides
-            self.adctides[gauge] = utide.reconstruct(t_common, sol_adc_dir).h
+            if self.tides == 'stofs':
+                self.adctides[gauge] = utide.reconstruct(t_common, sol_adc_dir_desurged).h
+            else:
+                self.adctides[gauge] = utide.reconstruct(t_common, sol_adc_dir).h
             adcelevs_interp = utide.reconstruct(t_common, sol_obs_dir).h
 
             self.adcelevs_r = np.array(e_adc_common.values)
             #self.obselevs_r = np.array(e_obs_desurged.values)
-            self.obselevs_r = np.array(e_surge.values)
+            #self.obselevs_r = np.array(e_surge.values)
+            self.obselevs_r = np.array(s_obs_hr.loc[t_common])
 
             self.adc_residual_interpolated[gauge] = self.adcelevs_r - np.array(self.adctides[gauge])
             self.obs_residual[gauge] = self.obselevs_r - np.array(e_pred_common.values)
@@ -488,6 +498,8 @@ class Fort61Analysis:
             self.resid_corr[gauge] = np.corrcoef(self.obs_residual[gauge], self.adc_residual_interpolated[gauge])[0,1]
             #fig = plt.figure()
             #ax = plt.gca()
+            #plt.plot(self.resid_times, self.adctides[gauge], label='adctides')
+            #plt.plot(self.resid_times, self.obselevs_r, label='obs_TWL')
             #plt.plot(self.resid_times, self.adc_residual_interpolated[gauge], label='adc residual')
             #plt.plot(self.resid_times, self.obs_residual[gauge], label='obs residual')
             #plt.text(0.5, 0.1, f'corr: {round(self.resid_corr[gauge], 2)}\nrmse: {round(100*self.resid_rmse[gauge])}', transform=ax.transAxes)
