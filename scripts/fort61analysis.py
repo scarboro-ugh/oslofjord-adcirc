@@ -18,6 +18,7 @@ from filters import doodson_filter
 #plt.rcParams.update({'text.usetex': True})
 
 
+two_constituents     = ['M2','K1']
 four_constituents    = ['M2','S2','K1','O1']
 major8_constituents  = ['M2','S2','N2','K2','K1','O1','P1','Q1']
 fjordos_constituents = ['M2','S2','N2','K1','O1','Q1','M4','MS4','MN4']
@@ -424,6 +425,8 @@ class Fort61Analysis:
 
         # only four satisfy our rayleigh condition
         constituents = four_constituents
+        if self.tides == 'stofs':
+            constituents = two_constituents
 
         self.adctides = {}
 
@@ -461,6 +464,12 @@ class Fort61Analysis:
             
             e_adc_desurged, e_adc_surge, _ = doodson_filter(s_adc_hr)
 
+            # only for STOFS analysis
+            t_common = t_common[1:-2]
+            e_obs_desurged = e_obs_desurged[1:-2]
+            e_adc_common = e_adc_common[1:-2]
+            e_pred_common = e_pred_common[1:-2]
+
             # Direct inversion without inference (M2, S2, K1, O1)
             sol_obs_dir = utide.solve(
                 t_common, e_obs_desurged.values, lat=lat, constit=constituents,
@@ -479,11 +488,12 @@ class Fort61Analysis:
             # Reconstruct tides
             if self.tides == 'stofs':
                 self.adctides[gauge] = utide.reconstruct(t_common, sol_adc_dir_desurged).h
+                self.adcelevs_r = np.array(e_adc_common.loc[t_common])
             else:
                 self.adctides[gauge] = utide.reconstruct(t_common, sol_adc_dir).h
+                self.adcelevs_r = np.array(e_adc_common.values)
             adcelevs_interp = utide.reconstruct(t_common, sol_obs_dir).h
 
-            self.adcelevs_r = np.array(e_adc_common.values)
             #self.obselevs_r = np.array(e_obs_desurged.values)
             #self.obselevs_r = np.array(e_surge.values)
             self.obselevs_r = np.array(s_obs_hr.loc[t_common])

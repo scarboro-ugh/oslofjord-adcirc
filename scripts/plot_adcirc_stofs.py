@@ -44,7 +44,8 @@ def extract_stofs_data(starttime, station_coords, days=1):
             date_str = date.strftime('%Y%m%d%H')
 
             #with Fort63(f'/Users/ms/workspace/work/oslofjord/mesh/hans_f63/stofs_{date_str}.63.nc') as stofs_f63:
-            with Fort63(f'/scratch2/05112/mattscar/hans_f63/stofs_{date_str}.63.nc') as stofs_f63:
+            #with Fort63(f'/scratch2/05112/mattscar/hans_f63/stofs_{date_str}.63.nc') as stofs_f63:
+            with Fort63(f'../../hans_f63/stofs_{date_str}.63.nc') as stofs_f63:
                 times, elevs = stofs_f63.get_timeseries_elev_at_node(nodes[station])
                 stofstimes[station] += times
                 stofselevs[station] += elevs
@@ -67,7 +68,7 @@ def main():
     f.calculate_rmse()
     #f.plot_rmse()
 
-    f.calculate_residuals()
+    f.harmonic_analysis()
 
     return
 
